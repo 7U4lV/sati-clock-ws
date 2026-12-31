@@ -32,6 +32,8 @@ export class RoomDO {
     const [client, server] = Object.values(pair);
 
     server.accept();
+    this._evictDuplicates(server, clientId, nick);
+
     this.peers.set(server, {
       clientId,
       nick,
@@ -58,6 +60,7 @@ export class RoomDO {
         info.nick = cleanNick(msg.nick || info.nick);
         info.state = cleanState(msg.state);
         info.endAt = Number(msg.endAt) || 0;
+        this._evictDuplicates(server, info.clientId, info.nick);
         this.broadcastRoster();
       } else if (msg.type === "namaste") {
         const now = Date.now();
@@ -85,6 +88,19 @@ export class RoomDO {
     server.addEventListener("error", cleanup);
 
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  _evictDuplicates(currentWs, clientId, nick) {
+    const normNick = nick.toLowerCase();
+    for (const [oldWs, oldInfo] of this.peers.entries()) {
+      if (oldWs === currentWs) continue;
+      const sameCid = clientId && oldInfo.clientId === clientId;
+      const sameNick = normNick && oldInfo.nick.toLowerCase() === normNick;
+      if (sameCid || sameNick) {
+        this.peers.delete(oldWs);
+        try { oldWs.close(4009, "duplicate_session"); } catch {}
+      }
+    }
   }
 
   broadcastRoster() {
