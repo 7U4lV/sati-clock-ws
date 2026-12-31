@@ -1,5 +1,3 @@
-const SATI_CLOCK_WS_ENDPOINT = "wss://sati-clock-ws.tuananh-som2.workers.dev/";
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -29,11 +27,13 @@ export class RoomDO {
   async fetch(request) {
     const url = new URL(request.url);
     const nick = cleanNick(url.searchParams.get("nick"));
+    const clientId = cleanId(url.searchParams.get("cid"));
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
 
     server.accept();
     this.peers.set(server, {
+      clientId,
       nick,
       state: "idle",
       endAt: 0,
@@ -54,6 +54,7 @@ export class RoomDO {
       if (!info) return;
 
       if (msg.type === "join" || msg.type === "status") {
+        if (msg.clientId) info.clientId = cleanId(msg.clientId);
         info.nick = cleanNick(msg.nick || info.nick);
         info.state = cleanState(msg.state);
         info.endAt = Number(msg.endAt) || 0;
@@ -64,6 +65,7 @@ export class RoomDO {
         info.lastNamaste = now;
         this.broadcast({
           type: "namaste",
+          fromId: info.clientId,
           from: info.nick,
           ts: now
         });
@@ -89,6 +91,7 @@ export class RoomDO {
     const peers = [];
     for (const info of this.peers.values()) {
       peers.push({
+        clientId: info.clientId,
         nick: info.nick,
         state: info.state,
         endAt: info.endAt
@@ -107,6 +110,11 @@ export class RoomDO {
       }
     }
   }
+}
+
+function cleanId(v) {
+  const s = String(v || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+  return s || "anon";
 }
 
 function cleanNick(v) {
