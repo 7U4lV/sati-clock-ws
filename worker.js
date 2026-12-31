@@ -1,5 +1,5 @@
-const SATI_CLOCK_WS_ENDPOINT = "wss://sati-clock-ws.tuananh-som2.workers.dev/";
-async fetch(request, env) {
+export default {
+  async fetch(request, env) {
     const url = new URL(request.url);
 
     if (request.headers.get("Upgrade") !== "websocket") {
